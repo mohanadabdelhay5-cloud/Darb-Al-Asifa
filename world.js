@@ -61,6 +61,7 @@ export const breakers=[];
 const flat=(T,A,I,Y,w0,w1,rise=0)=>{for(let k=0;k<N*N;k++)if(I[k]>=0&&A[k]<40&&(T.tid===undefined||RT[k]===T.tid)){const x=(k%N)*S-HALF,z=((k/N)|0)*S-HALF,q=I[k],t=T.trk[q],f=((x-t.x)*t.tx+(z-t.z)*t.tz)/T.step,y=lerp(Y[q],Y[(q+(f>0?1:-1)+T.M)%T.M],Math.min(1,Math.abs(f)));const w=1-smooth(w0,typeof w1==='function'?w1(x,z):w1,A[k]);H[k]=lerp(H[k],y+rise*smooth(5,8,A[k])*(1-smooth(8,12,A[k])),w)}};
 const stamp=(T,A,I,rr,tid)=>{for(let q=0;q<T.M;q++){const t=T.trk[q],ci=Math.round(ix(t.x)),cj=Math.round(ix(t.z));for(let j=Math.max(0,cj-rr);j<=Math.min(N-1,cj+rr);j++)for(let i=Math.max(0,ci-rr);i<=Math.min(N-1,ci+rr);i++){const X=i*S-HALF-t.x,Z=j*S-HALF-t.z,d=X*X+Z*Z,k=j*N+i;if(d<A[k]*A[k]){A[k]=Math.sqrt(d);I[k]=q;if(tid!==undefined)RT[k]=tid}}}};
 const avg=(a,n,w)=>{const M=a.length;for(let k=0;k<n;k++){const o=a.slice();for(let i=0;i<M;i++){let s=0;for(let q=-w;q<=w;q++)s+=o[(i+q+M)%M];a[i]=s/(2*w+1)}}return a};
+const lts={};export function preRock(){const tl=new THREE.TextureLoader();for(const k of['boulder','cracked','mushroom','mesa'])for(const e of['_n','_ao']){const f=k+e;lts[f]=tl.loadAsync('./assets/'+f+'.webp').then(t=>{t.anisotropy=Q.aniso;return t}).catch(()=>{const t=new THREE.DataTexture(new Uint8Array(e==='_n'?[128,128,255,255]:[255,255,255,255]),1,1);t.needsUpdate=true;return t})}}
 export async function buildWorld(scene,prog){
   TRACKS.forEach((T,i)=>{T.tid=i;stamp(T,D,RI,i?22:32,i)});await prog(.15);
   // الأماكن البعيدة بتتحسب على شبكة أوسع علشان التحميل يبقى أسرع
@@ -82,7 +83,7 @@ export async function buildWorld(scene,prog){
   for(const[x,z,b,h]of PYR)raise(x,z,b*.72,(d,X,Z)=>{const m=Math.max(Math.abs(X),Math.abs(Z));return m<b/2?hAt(x,z)-1+h*(1-m/(b/2)):-99});raise(SH[0],SH[1],42,d=>6+15*Math.exp(-((d)**2))+9*(1-d));
   await prog(.6);
   const T=buildTerrain(scene);await prog(.7);
-  const tl=new THREE.TextureLoader(),lt=f=>tl.loadAsync('./assets/'+f+'.webp').then(t=>{t.anisotropy=Q.aniso;return t}).catch(()=>{const t=new THREE.DataTexture(new Uint8Array(f.endsWith('_n')?[128,128,255,255]:[255,255,255,255]),1,1);t.needsUpdate=true;return t});
+  const tl=new THREE.TextureLoader(),lt=f=>lts[f]||tl.loadAsync('./assets/'+f+'.webp').then(t=>{t.anisotropy=Q.aniso;return t}).catch(()=>{const t=new THREE.DataTexture(new Uint8Array(f.endsWith('_n')?[128,128,255,255]:[255,255,255,255]),1,1);t.needsUpdate=true;return t});
   const RM=await buildRocks(scene,rocks,lt);await prog(.8);
   const W=buildWater(scene),C=buildCloth(scene),P=buildProps(scene);buildPalms(scene);await prog(.86);const L=buildPlaces(scene);
   return{T,RM,W,C,P,L}}
@@ -176,9 +177,9 @@ float dist=distance(vW,cameraPosition),rd=vX.x*16.;vec3 n=normalize(vWN);
     for(let j=0;j<W;j++)for(let i=0;i<W;i++)put(j*W+i,ci*K+i*st,cj*K+j*st,0);for(let e=0;e<4;e++)for(let q=0;q<W;q++)put(W*W+e*W+q,ci*K+(e<2?q*st:e===2?0:K),cj*K+(e===0?0:e===1?K:q*st),st>1?8:4);
     const at={position:new THREE.BufferAttribute(pos,3),normal:new THREE.BufferAttribute(nor,3,true),aux:new THREE.BufferAttribute(aux,4,true)},bs=new THREE.Sphere(V3((ci+.5)*K*S-HALF,(mn+mx)/2,(cj+.5)*K*S-HALF),Math.hypot(K*S*.72,(mx-mn)/2+8));
     return(st>1?[FI]:[IX[0],IX[1]]).map(x=>{const g=new THREE.BufferGeometry();for(const k in at)g.setAttribute(k,at[k]);g.setIndex(x);g.boundingSphere=bs;return g})};
-  for(let cj=0;cj<CN;cj++)for(let ci=0;ci<CN;ci++){const m=new THREE.Mesh(new THREE.BufferGeometry(),mat);m.receiveShadow=true;m.matrixAutoUpdate=false;scene.add(m);chunks.push({m,ci,cj,cx:(ci+.5)*K*S-HALF,cz:(cj+.5)*K*S-HALF,far:null,nr:null})}
+  for(let cj=0;cj<CN;cj++)for(let ci=0;ci<CN;ci++){const m=new THREE.Mesh(new THREE.BufferGeometry(),mat);m.receiveShadow=true;m.renderOrder=2;m.matrixAutoUpdate=false;scene.add(m);chunks.push({m,ci,cj,cx:(ci+.5)*K*S-HALF,cz:(cj+.5)*K*S-HALF,far:null,nr:null})}
   /* البعيد كله قطعة واحدة خفيفة، والقريب بس هو اللي بيتقسم */
-  const far=new THREE.Mesh(new THREE.BufferGeometry(),matF);far.frustumCulled=false;scene.add(far);
+  const far=new THREE.Mesh(new THREE.BufferGeometry(),matF);far.frustumCulled=false;far.renderOrder=3;scene.add(far);
   const mkFar=()=>{const st=mobile?8:6,W=Math.floor((N-1)/st)+1,P=new Float32Array(W*W*3),Nn=new Int8Array(W*W*3),A=new Uint8Array(W*W*4),I=[];for(let j=0;j<W;j++)for(let i=0;i<W;i++){const x=i*st,z=j*st,q=z*N+x,k=j*W+i,X=x*S-HALF,Z=z*S-HALF;P.set([X,H[q],Z],k*3);const e=3,a=H[z*N+Math.max(0,x-e)]-H[z*N+Math.min(N-1,x+e)],b=H[Math.max(0,z-e)*N+x]-H[Math.min(N-1,z+e)*N+x],l=1/Math.hypot(a,2*S*e,b);Nn.set([a*l*127,2*S*e*l*127,b*l*127],k*3);A.set([Math.min(255,D[q]*16),sh2(shT,X,Z)*255,sh2(shA,X,Z)*255,AOt[q]],k*4);if(i<W-1&&j<W-1)I.push(k,k+W,k+1,k+1,k+W,k+W+1)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(Nn,3,true));g.setAttribute('aux',new THREE.BufferAttribute(A,4,true));g.setIndex(I);return g};
   const R0=mobile?72:112,R1=mobile?170:260,VN=mobile?4:6;
   return{mat,near,rebake(){auxTex();far.geometry.dispose();far.geometry=mkFar();for(const c of chunks){if(c.far){c.far.dispose();c.far=null}if(c.nr){c.nr.forEach(g=>g.dispose());c.nr=null}c.m.visible=false}},
@@ -208,7 +209,7 @@ function buildNear(scene,SM,SO,cutN){
       float d=(r-.45)*.15*am+(c.b-.5)*.07*(1.-road*.4)+(textureLod(tGrn,P/2.9,1.).b-.5)*.07*max(road*.8,.25);
       vec2 q=(P-uDig.xy)/uDig.z+.5;float mm=max(abs(q.x-.5),abs(q.y-.5));if(mm<.49){vec2 k=textureLod(tDig,q,0.).rg;d=mix(d,d*.3,clamp(k.g,0.,1.))+k.r*mix(.17,.07,road)*smoothstep(.49,.40,mm)*smoothstep(-.02,.15,Y);}
       transformed=vec3(P.x,Y+d*ed*uNoise,P.y);}`});
-  const M_=new THREE.Mesh(g,m);M_.frustumCulled=false;M_.receiveShadow=true;scene.add(M_);
+  const M_=new THREE.Mesh(g,m);M_.frustumCulled=false;M_.renderOrder=1;M_.receiveShadow=true;scene.add(M_);
   /* الحصى والشجيرات: شبكة بتلف حوالين الكاميرا والكارت هو اللي بيوزعها */
   const scat=(geo,cell,cnt,mat_,o_)=>{const G=new THREE.InstancedBufferGeometry();for(const k in geo.attributes)G.setAttribute(k,geo.attributes[k]);if(geo.index)G.setIndex(geo.index);const A=new Float32Array(cnt*cnt*2);for(let i=0;i<cnt*cnt;i++){A[i*2]=i%cnt;A[i*2+1]=(i/cnt)|0}G.setAttribute('gi',new THREE.InstancedBufferAttribute(A,2));G.instanceCount=cnt*cnt;const u={...hU,uO:o},vp=HG+'attribute vec2 gi;uniform vec2 uO;varying vec3 vK;varying vec4 vX;\n',
       pl=`vec2 cO=floor(uO/${cell.toFixed(2)})-${(cnt/2|0)}.,cI=cO+mod(gi-cO,${cnt}.);vec2 hh=h2(cI),h3=h2(cI+57.3);vec2 P=(cI+.15+hh*.7)*${cell.toFixed(2)};float an=h3.x*6.283;mat2 rt=mat2(cos(an),sin(an),-sin(an),cos(an));vec4 ax=aC(P);float Y=hC(P),rd=ax.x*16.;vec3 gn=nC(P);float dC=max(abs(P.x-uO.x),abs(P.y-uO.y))/${(cell*cnt/2).toFixed(2)};vec4 nA=textureLod(tN,P/41.,0.);float sc=1.-smoothstep(.78,.97,dC);sc*=step(.2,Y)*step(gn.y>.0?1.-gn.y:1.,.22);`;

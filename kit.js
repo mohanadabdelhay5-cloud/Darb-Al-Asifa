@@ -243,7 +243,7 @@ export function makeSky(scene,renderer){
       if(uG>.5&&uNight>.5)c+=vec3(.5,.7,1.)*2.*smoothstep(.992,.997,m);
       if(uG>.5&&v.y<0.)c=mix(c,vec3(.56,.41,.27)*(uH1*.40+uZ*.4)*(.8+.25*max(0.,-v.y)),smoothstep(0.,-.06,v.y));
       gl_FragColor=vec4(c,1.);}`});
-  const dome=new THREE.Mesh(new THREE.SphereGeometry(10,48,32),mat);dome.frustumCulled=false;dome.renderOrder=1;scene.add(dome);
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(10,48,32),mat);dome.frustumCulled=false;dome.renderOrder=4;scene.add(dome);
   const s2=new THREE.Scene(),d2=new THREE.Mesh(dome.geometry,mat);s2.add(d2);const pm=new THREE.PMREMGenerator(renderer);let old=null;const imgs={};dome.load=async()=>{const tl=new THREE.TextureLoader();for(const k in TIMES)if(TIMES[k].sky)try{const t=await tl.loadAsync('./assets/'+TIMES[k].sky+'.webp');t.wrapS=THREE.RepeatWrapping;t.minFilter=t.magFilter=THREE.LinearFilter;t.generateMipmaps=false;imgs[k]=t}catch(e){}};
   dome.apply=k=>{const T=TIMES[k];SUN.set(...T.sun).normalize();for(const[a,b]of[['uZ','z'],['uMd','md'],['uH0','h0'],['uH1','h1'],['uGl','gl'],['uFogC','fogC']])U[a].value.setRGB(...T[b]);U.uSunC.value.setRGB(...T.light).multiplyScalar(T.li);U.uNight.value=T.night;U.uCl.value=T.cl;mat.uniforms.tS.value=imgs[k]||null;if(imgs[k])mat.uniforms.sm.value.set(T.sk[0],T.sk[1],0,0);else mat.uniforms.sm.value.set(0,0,0,0);U.uLamp.value=T.night?1:k==='sunset'?.35:0;
     mat.uniforms.uG.value=1;const rt=pm.fromScene(s2,0,.1,100);mat.uniforms.uG.value=0;scene.environment=rt.texture;if(old)old.dispose();old=rt;scene.environmentIntensity=T.env;return T};
