@@ -1,5 +1,5 @@
 // الحياة في العالم: قطار، قوافل، مناطيد، صقور، زوابع، عملات، جعارين، عاصفة وبرق
-import {THREE,U,Q,R,rnd,lerp,clamp,smooth,patch,mobile} from './kit.js';
+import {THREE,U,Q,R,rnd,lerp,clamp,smooth,patch,LO as mobile} from './kit.js';
 import {hAt,dAt,TRACKS,RAIL,CONES,lakeE,railD} from './world.js';
 import * as PL from './places.js';
 const o3=new THREE.Object3D();

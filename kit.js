@@ -9,7 +9,10 @@ export const rnd=(a,b)=>a+R()*(b-a);
 /* ---------- الجودة ---------- */
 const qs=new URLSearchParams(location.search);
 export const mobile=qs.has('m')||matchMedia('(pointer:coarse)').matches;
-export const Q=mobile?{dpr:1.5,msaa:0,scale:.72,near:16,dig:512,digW:52,cube:64,shadow:1024,fogSteps:7,fogScale:.4,taps:8,block:5,ref:.45,parts:442,aniso:4,shaft:0}
+/* الكروت الضعيفة والمدمجة بتاخد نسخة أخف من نفس المشهد */
+export const LO=(()=>{if(qs.has('hi'))return false;if(mobile||qs.has('lo'))return true;let q='auto',t='';try{q=JSON.parse(localStorage.getItem('storm_save2')||'{}').set?.q||'auto';t=localStorage.getItem('storm_tier')||''}catch(e){}if(q==='low'||(t==='lo'&&q!=='high'))return true;if(q==='high')return false;
+  try{const g=document.createElement('canvas').getContext('webgl2'),e=g.getExtension('WEBGL_debug_renderer_info'),n=String(g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER));g.getExtension('WEBGL_lose_context')?.loseContext();return/Intel(?!.*Arc)|UHD|Iris|HD Graphics|Radeon\(TM\) (Graphics|R[2-7])|Vega \d|SwiftShader|llvmpipe|Basic Render/i.test(n)}catch(e){return true}})();
+export const Q=LO&&!mobile?{dpr:1,msaa:0,scale:.8,near:16,dig:512,digW:52,cube:64,shadow:1024,fogSteps:6,fogScale:.33,taps:6,block:4,ref:.4,parts:520,aniso:2,shaft:0}:mobile?{dpr:1.5,msaa:0,scale:.72,near:16,dig:512,digW:52,cube:64,shadow:1024,fogSteps:7,fogScale:.4,taps:8,block:5,ref:.45,parts:442,aniso:4,shaft:0}
                      :{dpr:1.6,msaa:0,scale:.9,near:24,dig:1024,digW:92,cube:128,shadow:2048,fogSteps:14,fogScale:.5,taps:14,block:8,ref:.6,parts:884,aniso:8,shaft:1};
 
 /* ---------- مفاتيح معمل الجرافيك ---------- */
@@ -70,10 +73,10 @@ export function noise3D(){const n=32,d=new Uint8Array(n*n*n),L=[4,8,16].map(p=>{
   float pcss_( sampler2D shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 sc, float K ) {
     sc.xyz/=sc.w; vec2 e=abs(sc.xy-.5); if(max(e.x,e.y)>.498||sc.z>1.||shadowIntensity<.01) return 1.;
     float z=sc.z+shadowBias,rot=ign_(gl_FragCoord.xy)*6.2831,sum=0.,cnt=0.; vec2 px=1./shadowMapSize;
-    for(int i=0;i<${Q.block};i++){float d=unpackRGBAToDepth(texture2D(shadowMap,sc.xy+vog_(i,${Q.block}.,rot)*px*7.*K));if(d<z){sum+=d;cnt+=1.;}}
+    for(int i=0;i<${Q.block};i++){float d=unpackRGBAToDepth(textureLod(shadowMap,sc.xy+vog_(i,${Q.block}.,rot)*px*7.*K,0.));if(d<z){sum+=d;cnt+=1.;}}
     if(cnt<.5) return 1.;
     float w=clamp((z-sum/cnt)*shadowRadius,.0,1.); vec2 r=mix(px*mix(1.1,1.5,step(1.5,K)),px*11.*K,w); float s=0.;
-    for(int i=0;i<${Q.taps};i++){float d=unpackRGBAToDepth(texture2D(shadowMap,sc.xy+vog_(i,${Q.taps}.,rot)*r));s+=step(z-w*.0012,d);}
+    for(int i=0;i<${Q.taps};i++){float d=unpackRGBAToDepth(textureLod(shadowMap,sc.xy+vog_(i,${Q.taps}.,rot)*r,0.));s+=step(z-w*.0012,d);}
     s/=${Q.taps}.; s=mix(s,1.,smoothstep(.42,.498,max(e.x,e.y)));
     return mix(1.,s,shadowIntensity);
   }
@@ -83,7 +86,7 @@ export function noise3D(){const n=32,d=new Uint8Array(n*n*n),L=[4,8,16].map(p=>{
     DirectionalLightShadow a=directionalLightShadows[0];
     #if NUM_DIR_LIGHT_SHADOWS > 1
       vec3 n=vDirectionalShadowCoord[1].xyz/vDirectionalShadowCoord[1].w;vec2 e=abs(n.xy-.5);float m=max(e.x,e.y),f=smoothstep(.40,.47,m);
-      if(m<.47&&n.z<1.){DirectionalLightShadow q=directionalLightShadows[1];float s=pcss_(directionalShadowMap[1],q.shadowMapSize,q.shadowIntensity,q.shadowBias,q.shadowRadius,vDirectionalShadowCoord[1],${((mobile?46:62)/Q.near).toFixed(2)});
+      if(m<.47&&n.z<1.){DirectionalLightShadow q=directionalLightShadows[1];float s=pcss_(directionalShadowMap[1],q.shadowMapSize,q.shadowIntensity,q.shadowBias,q.shadowRadius,vDirectionalShadowCoord[1],${((LO?46:62)/Q.near).toFixed(2)});
         if(f<.01)return s;return mix(s,pcss_(directionalShadowMap[0],a.shadowMapSize,a.shadowIntensity,a.shadowBias,a.shadowRadius,vDirectionalShadowCoord[0],1.),f);}
     #endif
     return pcss_(directionalShadowMap[0],a.shadowMapSize,a.shadowIntensity,a.shadowBias,a.shadowRadius,vDirectionalShadowCoord[0],1.);}
@@ -113,15 +116,16 @@ varying vec3 vW;varying vec3 vWN;varying vec3 vO;
 uniform float uCl;float cloudSh(vec3 w){vec2 q=w.xz-w.y*uSun.xz/max(uSun.y,.2);float c=texture2D(tN,q*.00095+uTime*vec2(.00085,.0006)).r*.65+texture2D(tN,q*.0031+uTime*vec2(.0016,.0011)).g*.35;return 1.-uCl*smoothstep(.50,.66,c);}
 `;
 const CAU=`
-float caustic(vec2 p){float a=texture2D(tC,p*.16+uTime*vec2(.021,.013)).r,b=texture2D(tC,p*.125-uTime*vec2(.017,-.019)+.37).r;return min(a,b)*.8+a*b*.55;}
+float caustic(vec2 p){float a=textureLod(tC,p*.16+uTime*vec2(.021,.013),.6).r,b=textureLod(tC,p*.125-uTime*vec2(.017,-.019)+.37,.6).r;return min(a,b)*.8+a*b*.55;}
 void sunken(vec3 w,vec3 n,inout vec3 col,inout vec3 em){ if(w.y<0.02&&abs(w.x-205.)<150.&&abs(w.z+10.)<150.){float d=max(0.,-w.y);
   col*=mix(vec3(.62,.60,.55),vec3(1.),step(.02,w.y));col*=exp(-d*vec3(.42,.10,.085));
   float k=smoothstep(.02,.45,d)*exp(-d*.16)*max(0.,n.y*.7+.3);float c=caustic(w.xz+w.y*uSun.xz/uSun.y);em+=col*uSunC*vec3(.85,1.05,1.)*(pow(c*2.3,2.)*.75+.08)*k*uCau*gSun;}}
 `;
 /* تفاصيل المنحدر المتصور من ناحيتين */
 export const CLIFF=`uniform sampler2D tCli,tClin;
-void cliff(vec3 w,vec3 n,float s,out vec3 al,out vec3 nr,out float h){float wx=smoothstep(.35,.65,abs(n.x)/(abs(n.x)+abs(n.z)+.001));vec2 a=vec2(w.x*(n.z<0.?-1.:1.),w.y)/s,b=vec2(w.z*(n.x>0.?-1.:1.),w.y)/s;vec3 ca=texture2D(tCli,a).rgb,cb=texture2D(tCli,b).rgb,na=texture2D(tClin,a).rgb,nb=texture2D(tClin,b).rgb;al=mix(ca,cb,wx);h=mix(na.b,nb.b,wx);na=na*2.-1.;nb=nb*2.-1.;
-  nr=mix(vec3(na.x*(n.z<0.?-1.:1.),na.y,0.),vec3(0.,nb.y,nb.x*(n.x>0.?-1.:1.)),wx);}
+void cliff(vec3 w,vec3 n,float s,vec3 dx,vec3 dy,out vec3 al,out vec3 nr,out float h){float wx=smoothstep(.35,.65,abs(n.x)/(abs(n.x)+abs(n.z)+.001));al=vec3(0.);nr=vec3(0.);h=0.;
+  if(wx<.99){float g=n.z<0.?-1.:1.;vec2 a=vec2(w.x*g,w.y)/s,x=dx.xy/s,y=dy.xy/s;vec3 q=textureGrad(tClin,a,x,y).rgb;al+=textureGrad(tCli,a,x,y).rgb*(1.-wx);h+=q.b*(1.-wx);nr+=vec3((q.r*2.-1.)*g,q.g*2.-1.,0.)*(1.-wx);}
+  if(wx>.01){float g=n.x>0.?-1.:1.;vec2 a=vec2(w.z*g,w.y)/s,x=dx.zy/s,y=dy.zy/s;vec3 q=textureGrad(tClin,a,x,y).rgb;al+=textureGrad(tCli,a,x,y).rgb*wx;h+=q.b*wx;nr+=vec3(0.,q.g*2.-1.,(q.r*2.-1.)*g)*wx;}}
 `;
 const cols=c=>`vec3(${c.map(v=>v.toFixed(3)).join()})`;
 
@@ -208,7 +212,7 @@ export function decode(name,src){if(cache[name])return cache[name];const s=atob(
     g.setAttribute('position',new THREE.BufferAttribute(f,3));g.setAttribute('normal',new THREE.BufferAttribute(new Int8Array(b.buffer,n,nv*3),3,true));g.setAttribute('ao',new THREE.BufferAttribute(new Uint8Array(b.buffer,a,nv),1,true));
     g.setIndex(new THREE.BufferAttribute(big?new Uint32Array(b.buffer,x,ni):new Uint16Array(b.buffer,x,ni),1));out[nd][mt]=g}}return cache[name]=out}
 export function decodeRock(r){const f=(s,T)=>{const a=atob(s),b=new Uint8Array(a.length);for(let i=0;i<b.length;i++)b[i]=a.charCodeAt(i);return new T(b.buffer)};const g=new THREE.BufferGeometry();
-  g.setAttribute('position',new THREE.BufferAttribute(f(r.p,Float32Array),3));g.setAttribute('normal',new THREE.BufferAttribute(f(r.n,Int8Array),3,true));g.setAttribute('uv',new THREE.BufferAttribute(f(r.u,Float32Array),2));g.setIndex(new THREE.BufferAttribute(f(r.i,Uint16Array),1));return g}
+  g.setAttribute('position',new THREE.BufferAttribute(f(r.p,Float32Array),3));g.setAttribute('normal',new THREE.BufferAttribute(f(r.n,Int8Array),3,true));g.setAttribute('uv',new THREE.BufferAttribute(f(r.u,Float32Array),2));g.setIndex(new THREE.BufferAttribute(f(r.i,Uint16Array),1));g.lod=['l','m'].map(k=>{if(!r[k])return g;const q=new THREE.BufferGeometry();for(const a in g.attributes)q.setAttribute(a,g.attributes[a]);q.setIndex(new THREE.BufferAttribute(f(r[k],Uint16Array),1));return q});return g}
 /* السواق: خوذة وكتاف ودريكسيون */
 const dM={};function driver(x,y,z,s){const g=new THREE.Group(),S=(c,r,m=0)=>dM[c]||(dM[c]=new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m})),A=(q,m,a,b,c,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1)=>{const h=new THREE.Mesh(q,m);h.position.set(a,b,c);h.rotation.set(rx,ry,rz);h.scale.set(sx,sy,sz);g.add(h)};
   const suit=S(0x39424a,.85),hel=S(0xd8d2c4,.28),dk=S(0x101214,.5),glv=S(0x8a2a1a,.8);A(new THREE.SphereGeometry(.15,18,14),hel,0,.06,0,0,0,0,.94,1.05,1.12);A(new THREE.SphereGeometry(.135,16,10,0,6.3,.95,.75),S(0x0a0c0e,.08,.3),0,.065,.028,0,0,0,.98,1,1.12);A(new THREE.CapsuleGeometry(.16,.26,4,12),suit,0,-.28,-.03,-.12,0,0,1.25,1,.8);A(new THREE.CapsuleGeometry(.065,.22,3,8),suit,.24,-.24,.11,-1.0,0,.25);A(new THREE.CapsuleGeometry(.065,.22,3,8),suit,-.24,-.24,.11,-1.0,0,-.25);
@@ -239,7 +243,7 @@ export function makeSky(scene,renderer){
       if(uG>.5&&uNight>.5)c+=vec3(.5,.7,1.)*2.*smoothstep(.992,.997,m);
       if(uG>.5&&v.y<0.)c=mix(c,vec3(.56,.41,.27)*(uH1*.40+uZ*.4)*(.8+.25*max(0.,-v.y)),smoothstep(0.,-.06,v.y));
       gl_FragColor=vec4(c,1.);}`});
-  const dome=new THREE.Mesh(new THREE.SphereGeometry(10,48,32),mat);dome.frustumCulled=false;dome.renderOrder=-10;scene.add(dome);
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(10,48,32),mat);dome.frustumCulled=false;dome.renderOrder=1;scene.add(dome);
   const s2=new THREE.Scene(),d2=new THREE.Mesh(dome.geometry,mat);s2.add(d2);const pm=new THREE.PMREMGenerator(renderer);let old=null;const imgs={};dome.load=async()=>{const tl=new THREE.TextureLoader();for(const k in TIMES)if(TIMES[k].sky)try{const t=await tl.loadAsync('./assets/'+TIMES[k].sky+'.webp');t.wrapS=THREE.RepeatWrapping;t.minFilter=t.magFilter=THREE.LinearFilter;t.generateMipmaps=false;imgs[k]=t}catch(e){}};
   dome.apply=k=>{const T=TIMES[k];SUN.set(...T.sun).normalize();for(const[a,b]of[['uZ','z'],['uMd','md'],['uH0','h0'],['uH1','h1'],['uGl','gl'],['uFogC','fogC']])U[a].value.setRGB(...T[b]);U.uSunC.value.setRGB(...T.light).multiplyScalar(T.li);U.uNight.value=T.night;U.uCl.value=T.cl;mat.uniforms.tS.value=imgs[k]||null;if(imgs[k])mat.uniforms.sm.value.set(T.sk[0],T.sk[1],0,0);else mat.uniforms.sm.value.set(0,0,0,0);U.uLamp.value=T.night?1:k==='sunset'?.35:0;
     mat.uniforms.uG.value=1;const rt=pm.fromScene(s2,0,.1,100);mat.uniforms.uG.value=0;scene.environment=rt.texture;if(old)old.dispose();old=rt;scene.environmentIntensity=T.env;return T};

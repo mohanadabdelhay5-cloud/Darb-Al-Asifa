@@ -1,5 +1,5 @@
 // معالم العالم: خاماتها وأماكنها وتصادمها. الموديلات من Blender
-import {THREE,U,Q,R,rnd,lerp,clamp,smooth,patch,decode,mobile} from './kit.js';
+import {THREE,U,Q,R,rnd,lerp,clamp,smooth,patch,decode,LO as mobile} from './kit.js';
 import src from './assets/places.js';
 const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
 /* نقوش: لوحة علامات متولدة بتتحفر في الحجر */

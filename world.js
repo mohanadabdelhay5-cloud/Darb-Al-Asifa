@@ -1,5 +1,5 @@
 // العالم: تضاريس، طريق، رمل، صخور، بحيرة، أعلام، خيام، نخيل
-import {THREE,U,Q,R,rnd,lerp,clamp,smooth,perlin,fbm,patch,decodeRock,SUN,SKY,CLIFF,mobile} from './kit.js';
+import {THREE,U,Q,R,rnd,lerp,clamp,smooth,perlin,fbm,patch,decodeRock,SUN,SKY,CLIFF,LO as mobile} from './kit.js';
 import rocksSrc from './assets/rocks.js';
 import * as PL from './places.js';
 export const N=1217,S=2,HALF=1216;
@@ -105,7 +105,9 @@ function buildTerrain(scene){
 #define uNightT uNight
 float zg(vec2 p,vec2 c,vec2 r){p=(p-c)/r;return exp(-dot(p,p));}\n`,
     f:`
-    vec2 P=vW.xz;float dist=distance(vW,cameraPosition),rd=vX.x*16.;vec3 n=normalize(vWN);
+    vec2 P=vW.xz;vec3 dX=dFdx(vW),dY=dFdy(vW);vec2 pX=dX.xz,pY=dY.xz;
+#define TG(t,u,s) textureGrad(t,u,pX/(s),pY/(s))
+float dist=distance(vW,cameraPosition),rd=vX.x*16.;vec3 n=normalize(vWN);
     float fr=smoothstep(uShC.z*.72,uShC.z*.96,max(abs(P.x-uShC.x),abs(P.y-uShC.y)));gSun=mix(1.,mix(vX.y,vX.z,fr),uBake);
     float ao=mix(1.,vX.w,uAO);
     vec4 a=texture2D(tN,P/97.),b=texture2D(tN,P/19.+.3),c=texture2D(tN,P/3.7);
@@ -121,38 +123,38 @@ float zg(vec2 p,vec2 c,vec2 r){p=(p-c)/r;return exp(-dot(p,p));}\n`,
     float amp=(1.-road*.95)*(1.-smoothstep(.12,.34,slope))*smoothstep(.12,.5,vW.y)*(1.-bm*.6);
     // تموجات متصورة على تلات مقاسات، بمكانين مختلفين علشان التكرار مايبانش
     vec2 U1=vec2(ac+(b.r-.5)*1.3,al+(b.g-.5)*1.1)/2.6,U2=vec2(ac+(a.r-.5)*9.,al+(a.g-.5)*8.)/9.5;float sw=smoothstep(.40,.60,b.b*.5+a.g*.5);
-    vec3 R1=mix(texture2D(tRip,U1).rgb,texture2D(tRip,U1*.83+.37).rgb,sw),R2=texture2D(tRip,U2).rgb;
+    vec3 R1=vec3(.5);if(nearF>.02&&amp>.02){R1=TG(tRip,U1,2.6).rgb;${mobile?'':'if(sw>.01)R1=mix(R1,TG(tRip,U1*.83+.37,3.1).rgb,sw);'}}vec3 R2=texture2D(tRip,U2).rgb;
     vec2 t1=R1.rg*2.-1.,t2=R2.rg*2.-1.;float am=amp*(.35+.9*smoothstep(.25,.7,b.g*.6+a.r*.4));
     n=normalize(n+(vec3(wc.x,0.,wc.y)*(t1.x*nearF*.8+t2.x*mid*.42)+vec3(wd.x,0.,wd.y)*(t1.y*nearF*.8+t2.y*mid*.42))*am);
     sand*=mix(1.,.84+.24*R1.b,nearF*am)*mix(1.,.92+.13*R2.b,mid*am);
     // حبيبات الرمل من قريب
-    vec3 g1=texture2D(tN,P*7.3).rgb,g2=texture2D(tN,P*2.3).rgb;sand*=mix(vec3(1.),vec3(.80+.40*g1.b)*mix(vec3(1.04,1.,.94),vec3(.95,1.,1.08),step(.60,g1.r)),vn);sand*=mix(1.,.90+.2*g2.b,nearF);
-    vec2 gn=texture2D(tNN,P*2.7).rg*2.-1.,gn2=texture2D(tNN,P/7.7).rg*2.-1.;n=normalize(n-vec3(gn.x,0.,gn.y)*.22*vn-vec3(gn2.x,0.,gn2.y)*.13*mid);
+    vec3 g1=vec3(.5),g2=vec3(.5);if(nearF>.03)g2=TG(tN,P*2.3,1./2.3).rgb;if(vn>.02)g1=TG(tN,P*7.3,1./7.3).rgb;sand*=mix(vec3(1.),vec3(.80+.40*g1.b)*mix(vec3(1.04,1.,.94),vec3(.95,1.,1.08),step(.60,g1.r)),vn);sand*=mix(1.,.90+.2*g2.b,nearF);
+    vec2 gn=vec2(0.);if(vn>.02)gn=TG(tNN,P*2.7,1./2.7).rg*2.-1.;vec2 gn2=texture2D(tNN,P/7.7).rg*2.-1.;n=normalize(n-vec3(gn.x,0.,gn.y)*.22*vn-vec3(gn2.x,0.,gn2.y)*.13*mid);
     // زلط متصور: على الطريق وفي بقع الحماد، وبيبان في قاع التموجات الأول
-    vec2 G1=P/2.9;mat2 ro=mat2(.8,-.6,.6,.8);vec3 gc=mix(texture2D(tGr,G1).rgb,texture2D(tGr,ro*G1*.71).rgb,sw),gh=mix(texture2D(tGrn,G1).rgb,texture2D(tGrn,ro*G1*.71).rgb,sw);
-    float ham=smoothstep(.52,.72,a.g*.62+b.r*.42-wh*.25)*(1.-smoothstep(.10,.26,slope));float gw=max(road*(.55+.35*c.r),ham*.85);gw=max(gw,bm*.8);gw=smoothstep(.0,.35,gw+gh.b*.45-R1.b*.18*(1.-road)-.52)*uNoise;
+    vec2 G1=P/2.9;mat2 ro=mat2(.8,-.6,.6,.8);vec3 gc=vec3(.12),gh=vec3(.5);
+    float ham=smoothstep(.52,.72,a.g*.62+b.r*.42-wh*.25)*(1.-smoothstep(.10,.26,slope));float gw=max(road*(.55+.35*c.r),ham*.85);gw=max(gw,bm*.8);if(gw>.03){gc=TG(tGr,G1,2.9).rgb;gh=TG(tGrn,G1,2.9).rgb;${mobile?'':'if(sw>.01){vec2 G2=ro*G1*.71;gc=mix(gc,TG(tGr,G2,4.1).rgb,sw);gh=mix(gh,TG(tGrn,G2,4.1).rgb,sw);}'}}gw=smoothstep(.0,.35,gw+gh.b*.45-R1.b*.18*(1.-road)-.52)*uNoise;
     vec3 gt=sand/max(.05,dot(sand,vec3(.3,.55,.15)));vec3 gcol=gc*4.3*mix(vec3(1.),gt,.88)*mix(.37,.075,bm)*(1.-.10*road);
     sand=mix(sand,gcol,gw*.92);n=normalize(n+vec3(gh.r*2.-1.,0.,-(gh.g*2.-1.))*gw*.62*nearF);
     // أرض مشققة في الأماكن الواطية
-    float ckw=smoothstep(.56,.70,b.g*.5+a.r*.55-bk*.3)*(1.-road)*(1.-gw)*(1.-smoothstep(.02,.08,slope))*(1.-smoothstep(9.,13.,vW.y))*uNoise;vec2 K1=P/3.6;vec3 kc=texture2D(tCk,K1).rgb,kh=texture2D(tCkn,K1).rgb;sand=mix(sand,kc*4.4*mix(vec3(1.),gt,.9)*.44,ckw*.85);n=normalize(n+vec3(kh.r*2.-1.,0.,-(kh.g*2.-1.))*ckw*.7*nearF);
+    float ckw=smoothstep(.56,.70,b.g*.5+a.r*.55-bk*.3)*(1.-road)*(1.-gw)*(1.-smoothstep(.02,.08,slope))*(1.-smoothstep(9.,13.,vW.y))*uNoise;if(ckw>.01){vec2 K1=P/3.6;vec3 kc=TG(tCk,K1,3.6).rgb,kh=TG(tCkn,K1,3.6).rgb;sand=mix(sand,kc*4.4*mix(vec3(1.),gt,.9)*.44,ckw*.85);n=normalize(n+vec3(kh.r*2.-1.,0.,-(kh.g*2.-1.))*ckw*.7*nearF);}
     // أثر عجل قديم على الطريق
     float rut=exp(-pow((rd-1.35+(b.b-.5)*.8)/.42,2.))+.6*exp(-pow((rd-3.1+(c.r-.5)*.9)/.35,2.));sand*=1.-.13*rut*road*(.5+c.g);sand*=mix(1.,.93,road);
     // المنحدرات: صخر متصور
     float rk=smoothstep(.22,.38,slope+(b.r-.5)*.16);
-    if(rk>.01){vec3 ca,cna;float ch;cliff(vW,n,11.,ca,cna,ch);vec3 cb,cnb;float ch2;cliff(vW+37.,n,3.1,cb,cnb,ch2);float yb=vW.y*.55+(b.g-.5)*2.2;float sb=texture2D(tN,vec2(yb*.045,.37)).b;vec3 tint=mix(vec3(.50,.34,.22),vec3(.64,.47,.32),smoothstep(.3,.7,sb));tint=mix(tint,vec3(.45,.27,.17),cn*.6);tint=mix(tint,vec3(.80,.75,.67),wh*.9);tint=mix(tint,vec3(.11,.10,.10),bk);
+    if(rk>.01){vec3 ca,cna;float ch;cliff(vW,n,11.,dX,dY,ca,cna,ch);vec3 cb=vec3(.16),cnb=vec3(0.);float ch2=.5;if(nearF>${mobile?'.25':'.06'}){vec3 c1,n1;cliff(vW+37.,n,3.1,dX,dY,c1,n1,ch2);float k=smoothstep(${mobile?'.25,.5':'.06,.2'},nearF);cb=mix(cb,c1,k);cnb=n1*k;}float yb=vW.y*.55+(b.g-.5)*2.2;float sb=textureLod(tN,vec2(yb*.045,.37),1.).b;vec3 tint=mix(vec3(.50,.34,.22),vec3(.64,.47,.32),smoothstep(.3,.7,sb));tint=mix(tint,vec3(.45,.27,.17),cn*.6);tint=mix(tint,vec3(.80,.75,.67),wh*.9);tint=mix(tint,vec3(.11,.10,.10),bk);
       vec3 rock=ca*(cb*.9+.10)*4.4*4.3*.52*tint*2.0;rock*=.7+.5*ch;n=normalize(n+(cna*.95*mix(.45,1.,mid)+cnb*.5*nearF)*rk*uNoise);float dep=smoothstep(.62,.80,n.y+(ch-.5)*.3);rock=mix(rock,sand,dep*.8);sand=mix(sand,rock,rk);}
     // قشرة ملح سيوة والرمل المبلول
     float lk=step(abs(P.x-205.),160.)*step(abs(P.y+10.),170.);float y=vW.y+(b.r-.5)*.5;float salt=lk*smoothstep(1.15,.35,y)*smoothstep(-1.3,-.1,vW.y)*(1.-road*.75)*(1.-rk);
-    float cel=texture2D(tN,P/14.).a;vec3 kc2=texture2D(tCk,P/5.2).rgb,kh2=texture2D(tCkn,P/5.2).rgb;sand=mix(sand,mix(vec3(.50,.43,.35),vec3(.84,.83,.80),smoothstep(.04,.30,cel)*(.55+.45*kh2.b))*(.72+1.3*kc2.g),salt*smoothstep(.25,.6,c.g+.35));n=normalize(n+vec3(kh2.r*2.-1.,0.,-(kh2.g*2.-1.))*salt*.6*nearF);
+    if(salt>.01){float cel=TG(tN,P/14.,14.).a;vec3 kc2=TG(tCk,P/5.2,5.2).rgb,kh2=TG(tCkn,P/5.2,5.2).rgb;sand=mix(sand,mix(vec3(.50,.43,.35),vec3(.84,.83,.80),smoothstep(.04,.30,cel)*(.55+.45*kh2.b))*(.72+1.3*kc2.g),salt*smoothstep(.25,.6,c.g+.35));n=normalize(n+vec3(kh2.r*2.-1.,0.,-(kh2.g*2.-1.))*salt*.6*nearF);}
     float wet=lk*smoothstep(.34,.02,vW.y+(c.r-.5)*.14);sand*=1.-.50*wet;
     // رمل طاير على وش الأرض
     float str=texture2D(tN,vec2(al*.018-uTime*.42,ac*.11)).r*texture2D(tN,vec2(al*.05-uTime*.9,ac*.23)).g;str=smoothstep(.27,.50,str)*(.25+.75*cn)*uWind*(1.-lk)*exp(-dist*.006);
     sand=mix(sand,vec3(.66,.50,.34)*mix(1.,.45,bk),str*.30);
     // أثر العجل محفور: ميل وضل ورمل طالع على الجنبين
-    {vec2 q=(P-uDig.xy)/uDig.z+.5;float m=max(abs(q.x-.5),abs(q.y-.5));if(m<.49){float e=1.2/${Q.dig}.,k=smoothstep(.49,.40,m)*mix(1.,.62,road)*(1.-rk)*smoothstep(-.02,.15,vW.y)*uNoise;vec2 h0=texture2D(tDig,q).rg;float hx=texture2D(tDig,q+vec2(e,0.)).r-texture2D(tDig,q-vec2(e,0.)).r,hy=texture2D(tDig,q+vec2(0.,e)).r-texture2D(tDig,q-vec2(0.,e)).r;
-      n=normalize(n-vec3(hx,0.,hy)*k*1.05);vec2 sd=normalize(uSun.xz);float hs=max(texture2D(tDig,q+sd*.22/uDig.z).r,texture2D(tDig,q+sd*.45/uDig.z).r-.15);gSun*=1.-.78*k*smoothstep(.12,.75,hs-h0.r);
+    {vec2 q=(P-uDig.xy)/uDig.z+.5;float m=max(abs(q.x-.5),abs(q.y-.5));if(m<.49){float e=1.2/${Q.dig}.,k=smoothstep(.49,.40,m)*mix(1.,.62,road)*(1.-rk)*smoothstep(-.02,.15,vW.y)*uNoise;vec2 h0=textureLod(tDig,q,0.).rg;float hx=textureLod(tDig,q+vec2(e,0.),0.).r-textureLod(tDig,q-vec2(e,0.),0.).r,hy=textureLod(tDig,q+vec2(0.,e),0.).r-textureLod(tDig,q-vec2(0.,e),0.).r;
+      n=normalize(n-vec3(hx,0.,hy)*k*1.05);vec2 sd=normalize(uSun.xz);float hs=max(textureLod(tDig,q+sd*.22/uDig.z,0.).r,textureLod(tDig,q+sd*.45/uDig.z,0.).r-.15);gSun*=1.-.78*k*smoothstep(.12,.75,hs-h0.r);
       sand*=1.-k*(.36*h0.g+.22*clamp(-h0.r,0.,1.));sand*=1.+k*.16*clamp(h0.r,0.,1.);}}
-    vec3 lava=vec3(0.);{vec2 q=P-vec2(-770.,-790.);float e=length(q)/140.;if(e<1.2){float fl=texture2D(tN,vec2(atan(q.y,q.x)*1.1,e*.9-uTime*.006)).r,ck=texture2D(tN,P/21.+uTime*.004).a;float pool=smoothstep(.20,.13,e),riv=smoothstep(.55,.62,fl)*smoothstep(1.1,.45,e)*smoothstep(.12,.2,e);float hk=pool*mix(1.,.10,smoothstep(.03,.22,ck))+riv*mix(1.,.25,smoothstep(.05,.35,ck));lava=mix(vec3(1.6,.12,.0),vec3(7.,2.3,.35),hk)*hk*(.85+.15*sin(uTime*1.7+b.r*20.));sand*=1.-.7*max(pool,riv);}}
+    vec3 lava=vec3(0.);{vec2 q=P-vec2(-770.,-790.);float e=length(q)/140.;if(e<1.2){float fl=textureLod(tN,vec2(atan(q.y,q.x)*1.1,e*.9-uTime*.006),1.).r,ck=TG(tN,P/21.+uTime*.004,21.).a;float pool=smoothstep(.20,.13,e),riv=smoothstep(.55,.62,fl)*smoothstep(1.1,.45,e)*smoothstep(.12,.2,e);float hk=pool*mix(1.,.10,smoothstep(.03,.22,ck))+riv*mix(1.,.25,smoothstep(.05,.35,ck));lava=mix(vec3(1.6,.12,.0),vec3(7.,2.3,.35),hk)*hk*(.85+.15*sin(uTime*1.7+b.r*20.));sand*=1.-.7*max(pool,riv);}}
     diffuseColor.rgb=mix(vec3(.70,.33,.09),sand,uNoise);
     if(uNoise<.5)n=normalize(vWN);
     normal=normalize((viewMatrix*vec4(n,0.)).xyz);
@@ -180,7 +182,7 @@ float zg(vec2 p,vec2 c,vec2 r){p=(p-c)/r;return exp(-dot(p,p));}\n`,
   const mkFar=()=>{const st=mobile?8:6,W=Math.floor((N-1)/st)+1,P=new Float32Array(W*W*3),Nn=new Int8Array(W*W*3),A=new Uint8Array(W*W*4),I=[];for(let j=0;j<W;j++)for(let i=0;i<W;i++){const x=i*st,z=j*st,q=z*N+x,k=j*W+i,X=x*S-HALF,Z=z*S-HALF;P.set([X,H[q],Z],k*3);const e=3,a=H[z*N+Math.max(0,x-e)]-H[z*N+Math.min(N-1,x+e)],b=H[Math.max(0,z-e)*N+x]-H[Math.min(N-1,z+e)*N+x],l=1/Math.hypot(a,2*S*e,b);Nn.set([a*l*127,2*S*e*l*127,b*l*127],k*3);A.set([Math.min(255,D[q]*16),sh2(shT,X,Z)*255,sh2(shA,X,Z)*255,AOt[q]],k*4);if(i<W-1&&j<W-1)I.push(k,k+W,k+1,k+1,k+W,k+W+1)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(Nn,3,true));g.setAttribute('aux',new THREE.BufferAttribute(A,4,true));g.setIndex(I);return g};
   const R0=mobile?72:112,R1=mobile?170:260,VN=mobile?4:6;
   return{mat,near,rebake(){auxTex();far.geometry.dispose();far.geometry=mkFar();for(const c of chunks){if(c.far){c.far.dispose();c.far=null}if(c.nr){c.nr.forEach(g=>g.dispose());c.nr=null}c.m.visible=false}},
-    lod(p,all){near.at(p);let bud=all?999:3;const ci=clamp(Math.floor((p.x+HALF)/(K*S)),0,CN-1),cj=clamp(Math.floor((p.z+HALF)/(K*S)),0,CN-1);cut.value.set((ci+.5)*K*S-HALF,(cj+.5)*K*S-HALF,(VN+.5)*K*S-.5);for(const c of chunks){const v=Math.abs(c.ci-ci)<=VN&&Math.abs(c.cj-cj)<=VN;c.m.visible=v;if(!v){if(c.nr&&Math.max(Math.abs(c.ci-ci),Math.abs(c.cj-cj))>VN+2){c.nr.forEach(g=>g.dispose());c.nr=null}continue}if(!c.far)c.far=make(c.ci,c.cj,4)[0];const d=Math.max(Math.abs(c.cx-p.x),Math.abs(c.cz-p.z));if(d<R1&&!c.nr&&(d<60||bud-->0))c.nr=make(c.ci,c.cj,1);c.m.geometry=c.nr&&d<R1?c.nr[d<R0?0:1]:c.far}}}}
+    lod(p,all){near.at(p);rockLod(p);let bud=all?999:3;const ci=clamp(Math.floor((p.x+HALF)/(K*S)),0,CN-1),cj=clamp(Math.floor((p.z+HALF)/(K*S)),0,CN-1);cut.value.set((ci+.5)*K*S-HALF,(cj+.5)*K*S-HALF,(VN+.5)*K*S-.5);for(const c of chunks){const v=Math.abs(c.ci-ci)<=VN&&Math.abs(c.cj-cj)<=VN;c.m.visible=v;if(!v){if(c.nr&&Math.max(Math.abs(c.ci-ci),Math.abs(c.cj-cj))>VN+2){c.nr.forEach(g=>g.dispose());c.nr=null}continue}if(!c.far)c.far=make(c.ci,c.cj,4)[0];const d=Math.max(Math.abs(c.cx-p.x),Math.abs(c.cz-p.z));if(d<R1&&!c.nr&&(d<60||bud-->0))c.nr=make(c.ci,c.cj,1);c.m.geometry=c.nr&&d<R1?c.nr[d<R0?0:1]:c.far}}}}
 
 
 /* ---------- الأرض القريبة: شبكة كثيفة بتبرز التموجات والحفر والزلط بجد، وحصى وشجيرات ناشفة ---------- */
@@ -250,11 +252,12 @@ function placeRocks(){const L=[];
   // صخر مشقق بيتكسر
   for(const[k,f,o]of[[0,.789,3.2],[0,.794,-3.4],[0,.821,-1],[0,.846,4],[0,.873,-3.6],[0,.877,.4],[0,.901,3.4],[0,.464,-4],[0,.504,4.1],[0,.629,-4.4],[1,.36,3.6],[1,.365,-3.4],[1,.62,.5],[1,.74,-4],[1,.92,3.6],[2,.05,3],[2,.09,-3.6],[2,.52,3.8],[2,.56,-3.2],[2,.60,.6],[2,.74,4],[2,.93,-2]]){const TT=TRACKS[k],t=TT.trk[Math.round(f*TT.M)%TT.M];breakers.push(add('cracked',t.x+t.tz*o,t.z-t.tx*o,rnd(.95,1.3),{c:zW.white(t.x,t.z)>.25?chalk():zW.black(t.x,t.z)>.4?blk():tan(),b:1,sink:-.35}))}
   return L}
+const rockIm=[];function rockLod(p){for(const[im,g,l]of rockIm){const b=im.boundingSphere,d=Math.max(0,b.center.distanceTo(p)-b.radius);im.geometry=d>(mobile?90:190)?l[1]:d>25||mobile?l[0]:g}}
 async function buildRocks(scene,L,lt){const mats=[],out={};
   for(const k of['boulder','cracked','mushroom','mesa']){const[nm,ao]=await Promise.all([lt(k+'_n'),lt(k+'_ao')]);const geo=decodeRock(rocksSrc[k]);
     const m=patch(new THREE.MeshStandardMaterial({color:0xc2a283,roughness:.93,normalMap:nm,aoMap:ao,normalScale:new THREE.Vector2(1.25,1.25)}),{key:'rock',fp:CLIFF,
       f:`{float fr=smoothstep(uShC.z*.72,uShC.z*.96,max(abs(vW.x-uShC.x),abs(vW.z-uShC.y)));
-       vec3 nw=inverseTransformDirection(normal,viewMatrix);vec3 t=tri3(vW*.11,nw),t2=tri3(vW*.9,nw);diffuseColor.rgb*=.80+.35*t.r;{vec3 ca,cna,cb,cnb;float ch,ch2;cliff(vW,nw,5.2,ca,cna,ch);cliff(vW+11.,nw,1.45,cb,cnb,ch2);float up=smoothstep(.72,.92,nw.y);vec3 gc=texture2D(tCli,vW.xz/3.).rgb;ca=mix(ca,gc,up);float nr=exp(-distance(vW,cameraPosition)*.02);diffuseColor.rgb*=ca*(cb*.9+.10)*9.6*(.75+.4*ch);nw=normalize(nw+(cna*.75+cnb*.6*nr)*(1.-up)*uNoise);normal=normalize((viewMatrix*vec4(nw,0.)).xyz);}
+       vec3 nw=inverseTransformDirection(normal,viewMatrix);vec3 t=tri3(vW*.11,nw),t2=tri3(vW*.9,nw);diffuseColor.rgb*=.80+.35*t.r;{vec3 dX=dFdx(vW),dY=dFdy(vW),ca,cna,cb=vec3(.16),cnb=vec3(0.);float ch,ch2;cliff(vW,nw,5.2,dX,dY,ca,cna,ch);if(distance(vW,cameraPosition)<${mobile?'26.':'90.'})cliff(vW+11.,nw,1.45,dX,dY,cb,cnb,ch2);float up=smoothstep(.72,.92,nw.y);vec3 gc=texture2D(tCli,vW.xz/3.).rgb;ca=mix(ca,gc,up);float nr=exp(-distance(vW,cameraPosition)*.02);diffuseColor.rgb*=ca*(cb*.9+.10)*9.6*(.75+.4*ch);nw=normalize(nw+(cna*.75+cnb*.6*nr)*(1.-up)*uNoise);normal=normalize((viewMatrix*vec4(nw,0.)).xyz);}
        float st=texture2D(tN,vec2(vW.y*.07+t.g*.35,.4)).b;diffuseColor.rgb*=mix(vec3(.80,.74,.70),vec3(1.12,1.1,1.06),smoothstep(.3,.7,st));
        float sn=smoothstep(.62,.86,nw.y+(t2.r-.5)*.5)*uNoise;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.58,.43,.28)*(.8+.4*t2.g),sn*.62*(1.-step(1.2,vColor.r)*.8)*(1.-step(vColor.r,.3)*.8));
        diffuseColor.rgb*=1.-.4*smoothstep(.45,.0,vW.y)*step(abs(vW.x-205.),150.)*step(abs(vW.z+10.),160.);}`,
@@ -262,8 +265,8 @@ async function buildRocks(scene,L,lt){const mats=[],out={};
        reflectedLight.directDiffuse*=mix(1.,ambientOcclusion*ambientOcclusion,.75);reflectedLight.indirectDiffuse*=mix(1.,ambientOcclusion,.6);
        #endif
        {vec3 nw=inverseTransformDirection(normal,viewMatrix),dc=vec3(1.),em=vec3(0.);sunken(vW,nw,dc,em);reflectedLight.directDiffuse*=dc;reflectedLight.indirectDiffuse*=dc;totalEmissiveRadiance+=em*diffuseColor.rgb*.32;}`});
-    mats.push(m);const cells={};L.filter(o=>o.k===k).forEach(o=>{const c=o.b?'b':Math.floor((o.x+1280)/320)+'_'+Math.floor((o.z+1280)/320);(cells[c]=cells[c]||[]).push(o)});
-    for(const c in cells){const A=cells[c],im=new THREE.InstancedMesh(geo,m,A.length),o3=new THREE.Object3D(),col=new THREE.Color();A.forEach((o,i)=>{o3.position.set(o.x,o.y,o.z);o3.rotation.set(rnd(-o.tilt,o.tilt),o.ry,rnd(-o.tilt,o.tilt));o3.scale.set(o.s,o.sy,o.s);o3.updateMatrix();im.setMatrixAt(i,o3.matrix);im.setColorAt(i,col.setRGB(...o.c));o.im=im;o.i=i;o.m=o3.matrix.clone();if(o.s>.6)rockCols.push(o)});im.castShadow=im.receiveShadow=true;im.computeBoundingSphere();scene.add(im)}
+    mats.push(m);const cells={};L.filter(o=>o.k===k).forEach(o=>{const c=o.b?'b':Math.floor((o.x+1280)/160)+'_'+Math.floor((o.z+1280)/160);(cells[c]=cells[c]||[]).push(o)});
+    for(const c in cells){const A=cells[c],im=new THREE.InstancedMesh(geo,m,A.length),o3=new THREE.Object3D(),col=new THREE.Color();A.forEach((o,i)=>{o3.position.set(o.x,o.y,o.z);o3.rotation.set(rnd(-o.tilt,o.tilt),o.ry,rnd(-o.tilt,o.tilt));o3.scale.set(o.s,o.sy,o.s);o3.updateMatrix();im.setMatrixAt(i,o3.matrix);im.setColorAt(i,col.setRGB(...o.c));o.im=im;o.i=i;o.m=o3.matrix.clone();if(o.s>.6)rockCols.push(o)});im.castShadow=im.receiveShadow=true;im.computeBoundingSphere();scene.add(im);if(c!=='b')rockIm.push([im,geo,geo.lod])}
     if(k==='cracked'){const d=new THREE.InstancedMesh(geo,m,64);d.count=64;d.castShadow=d.receiveShadow=true;d.frustumCulled=false;const z=new THREE.Matrix4().makeScale(0,0,0);for(let i=0;i<64;i++){d.setMatrixAt(i,z);d.setColorAt(i,new THREE.Color(1,1,1))}scene.add(d);out.debris=d}}
   out.normal=v=>mats.forEach(m=>m.normalScale.set(v*1.25,v*1.25));out.ao=v=>mats.forEach(m=>m.aoMapIntensity=v);return out}
 
