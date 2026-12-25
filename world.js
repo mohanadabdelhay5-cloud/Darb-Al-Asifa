@@ -45,11 +45,12 @@ function rawH(x,z,d){
   const e=lakeE(x,z);h=lerp(h,e<1?-5.6*Math.pow(1-e,.72)*(1.05+.4*perlin(x/18,z/18)):3.6*(e-1)+.25*(e-1)*perlin(x/9,z/9),1-smooth(1.05,1.75,e));
   const r=Math.max(Math.abs(x),Math.abs(z));if(r>1064){let a=1,fq=1/210,s=0;for(let o=0;o<4;o++){s+=(1-Math.min(1,Math.abs(perlin(x*fq+o*7.3,z*fq+o*3.1))*1.9))*a;a*=.44;fq*=2.2}const big=.5+.5*fbm(x/330+3,z/330,2),e=smooth(1062,1206,r+26*perlin(x/85,z/85)-(1-big)*20);let m=e*(26+58*big+22*(s-.6));const cl=Math.floor(m/15),ff=m/15-cl;m=lerp(m,(cl+smooth(.30,.88,ff))*15,.62);h+=m}
   return h}
-export function hAt(x,z){const a=clamp((x+HALF)/S,0,N-1.001),b=clamp((z+HALF)/S,0,N-1.001),i=a|0,j=b|0,f=a-i,k=b-j,q=j*N+i;return lerp(lerp(H[q],H[q+1],f),lerp(H[q+N],H[q+N+1],f),k)}
+export const city={h:null,sun:null};
+export function hAt(x,z){if(x>3000)return city.h?city.h(x,z):0;const a=clamp((x+HALF)/S,0,N-1.001),b=clamp((z+HALF)/S,0,N-1.001),i=a|0,j=b|0,f=a-i,k=b-j,q=j*N+i;return lerp(lerp(H[q],H[q+1],f),lerp(H[q+N],H[q+N+1],f),k)}
 const cell=(x,z)=>clamp(Math.round((z+HALF)/S),0,N-1)*N+clamp(Math.round((x+HALF)/S),0,N-1);
-export const dAt=(x,z)=>D[cell(x,z)],roadI=(x,z,t)=>{const c=cell(x,z);return RT[c]===t?RI[c]:-1};
+export const dAt=(x,z)=>x>3000?0:D[cell(x,z)],roadI=(x,z,t)=>{if(x>3000)return-1;const c=cell(x,z);return RT[c]===t?RI[c]:-1};
 const sh2=(A,x,z)=>{const a=clamp((x+HALF)/(S*2),0,N2-1.001),b=clamp((z+HALF)/(S*2),0,N2-1.001),i=a|0,j=b|0,f=a-i,k=b-j,q=j*N2+i;return lerp(lerp(A[q],A[q+1],f),lerp(A[q+N2],A[q+N2+1],f),k)/255};
-export const sunAt=(x,z)=>sh2(shT,x,z);
+export const sunAt=(x,z)=>x>3000?(city.sun?city.sun(x,z):1):sh2(shT,x,z);
 const nrm=V3();export function nAt(x,z,o=nrm){const e=1.2;return o.set(hAt(x-e,z)-hAt(x+e,z),2*e,hAt(x,z-e)-hAt(x,z+e)).normalize()}
 /* منصات القفز: سطح مايل فوق الأرض */
 export const ramps=[];const rampG=new Map(),rk=(x,z)=>((x+1300)>>5)*200+((z+1300)>>5);

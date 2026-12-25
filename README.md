@@ -11,3 +11,8 @@
 صنع مهند عبدالحي.
 
 الخامات المتصورة من ambientCG و Poly Haven برخصة CC0، والمحرك three.js برخصة MIT.
+
+## القاهرة والناس
+
+- مخطط شوارع وسط البلد متتبع من خريطة OpenStreetMap، © مساهمو OpenStreetMap، رخصة ODbL: https://www.openstreetmap.org/copyright
+- رؤوس وإيدين الشخصيات مبنية من MakeHuman (CC0).
