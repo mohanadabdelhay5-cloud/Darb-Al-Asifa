@@ -19,7 +19,7 @@ export const Q=LO&&!mobile?{dpr:1,msaa:0,scale:.8,near:16,dig:512,digW:52,cube:6
 export const FX={noise:1,normal:1,rough:1,ao:1,shadow:1,sss:1,mirror:1,caustic:1,rim:1,fog:1};
 export const SUN=new THREE.Vector3(.36,.40,-.90).normalize();
 const u=v=>({value:v});
-export const U={uTime:u(0),uSun:u(SUN),uSunC:u(new THREE.Color(1,.72,.42).multiplyScalar(5.2)),uNoise:u(1),uRough:u(1),uAO:u(1),uSSS:u(1),uCau:u(1),uRim:u(1),uBake:u(1),
+export const U={uHeat:u(0),uTime:u(0),uSun:u(SUN),uSunC:u(new THREE.Color(1,.72,.42).multiplyScalar(5.2)),uNoise:u(1),uRough:u(1),uAO:u(1),uSSS:u(1),uCau:u(1),uRim:u(1),uBake:u(1),
   tN:u(null),tNN:u(null),tC:u(null),uShC:u(new THREE.Vector3()),uMir:u(0),uFogC:u(new THREE.Color(.86,.56,.34)),uWind:u(1),
   uZ:u(new THREE.Color()),uMd:u(new THREE.Color()),uH0:u(new THREE.Color()),uH1:u(new THREE.Color()),uGl:u(new THREE.Color()),uNight:u(0),uLamp:u(0),uFr:u(0),tDig:u(null),uDig:u(new THREE.Vector3(0,0,1)),tRef:u(null),uRef:u(0),uCl:u(0),tRip:u(null),tGr:u(null),tGrn:u(null),tCk:u(null),tCkn:u(null),tCli:u(null),tClin:u(null)};
 /* خامات متصورة، CC0: ambientCG و Poly Haven */
@@ -130,6 +130,7 @@ void cliff(vec3 w,vec3 n,float s,vec3 dx,vec3 dy,out vec3 al,out vec3 nr,out flo
 const cols=c=>`vec3(${c.map(v=>v.toFixed(3)).join()})`;
 
 /** يركّب كود إضافي جوه خامات three */
+const BNC='{float up=.5-.5*normalize(vWN).y;reflectedLight.indirectDiffuse+=diffuseColor.rgb*(1.-metalnessFactor)*uSunC*max(uSun.y,.12)*vec3(.62,.44,.27)*up*mix(.30,1.,gSun)*.42*uSSS;}\n';
 export function patch(m,o){for(const k in o)if(typeof o[k]==='string'&&k!=='key')o[k]=o[k].replace(/\/\/.*$/gm,'');m.defines=Object.assign({},m.defines,{G_SUN:1});
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,U,o.u||{});
     s.vertexShader=HEAD+(o.vp||'')+s.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n'+(o.vn||'')).replace('#include <begin_vertex>','#include <begin_vertex>\nvO=position;\n'+(o.v||''))
@@ -145,7 +146,7 @@ vec3 tri3(vec3 p,vec3 n){n=abs(n);n/=n.x+n.y+n.z+.001;return texture2D(tN,p.zy).
 ${CAU}${o.fp||''}
 void main() {`)
       .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nvec3 V_=normalize(cameraPosition-vW);\n'+(o.f||''))
-      .replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+(o.l||''))
+      .replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+(o.key.startsWith('sand')?'':BNC)+(o.l||''))
       .replace('#include <opaque_fragment>',(o.e||'')+'\n#include <opaque_fragment>\nif(uMir>.5){float d_=distance(vW,cameraPosition);gl_FragColor.rgb=mix(gl_FragColor.rgb,uFogC*1.1,(1.-exp(-d_*.0022))*.8);}');
     if(o.post)o.post(s)};
   m.customProgramCacheKey=()=>o.key+Object.keys(o).join();return m}
@@ -245,6 +246,6 @@ export function makeSky(scene,renderer){
       gl_FragColor=vec4(c,1.);}`});
   const dome=new THREE.Mesh(new THREE.SphereGeometry(10,48,32),mat);dome.frustumCulled=false;dome.renderOrder=4;scene.add(dome);
   const s2=new THREE.Scene(),d2=new THREE.Mesh(dome.geometry,mat);s2.add(d2);const pm=new THREE.PMREMGenerator(renderer);let old=null;const imgs={};dome.load=async()=>{const tl=new THREE.TextureLoader();for(const k in TIMES)if(TIMES[k].sky)try{const t=await tl.loadAsync('./assets/'+TIMES[k].sky+'.webp');t.wrapS=THREE.RepeatWrapping;t.minFilter=t.magFilter=THREE.LinearFilter;t.generateMipmaps=false;imgs[k]=t}catch(e){}};
-  dome.apply=k=>{const T=TIMES[k];SUN.set(...T.sun).normalize();for(const[a,b]of[['uZ','z'],['uMd','md'],['uH0','h0'],['uH1','h1'],['uGl','gl'],['uFogC','fogC']])U[a].value.setRGB(...T[b]);U.uSunC.value.setRGB(...T.light).multiplyScalar(T.li);U.uNight.value=T.night;U.uCl.value=T.cl;mat.uniforms.tS.value=imgs[k]||null;if(imgs[k])mat.uniforms.sm.value.set(T.sk[0],T.sk[1],0,0);else mat.uniforms.sm.value.set(0,0,0,0);U.uLamp.value=T.night?1:k==='sunset'?.35:0;
+  dome.apply=k=>{const T=TIMES[k];SUN.set(...T.sun).normalize();for(const[a,b]of[['uZ','z'],['uMd','md'],['uH0','h0'],['uH1','h1'],['uGl','gl'],['uFogC','fogC']])U[a].value.setRGB(...T[b]);U.uSunC.value.setRGB(...T.light).multiplyScalar(T.li);U.uNight.value=T.night;U.uHeat.value=T.night?0:k==='day'?1:.35;U.uCl.value=T.cl;mat.uniforms.tS.value=imgs[k]||null;if(imgs[k])mat.uniforms.sm.value.set(T.sk[0],T.sk[1],0,0);else mat.uniforms.sm.value.set(0,0,0,0);U.uLamp.value=T.night?1:k==='sunset'?.35:0;
     mat.uniforms.uG.value=1;const rt=pm.fromScene(s2,0,.1,100);mat.uniforms.uG.value=0;scene.environment=rt.texture;if(old)old.dispose();old=rt;scene.environmentIntensity=T.env;return T};
   return dome}
