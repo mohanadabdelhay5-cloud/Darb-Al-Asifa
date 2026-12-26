@@ -2,6 +2,7 @@
 import {THREE,U,Q,R,rnd,lerp,clamp,smooth,damp,patch,LO} from './kit.js';
 import {hAt,dAt,TRACKS,lakeE,rockCols,zW} from './world.js';
 import src from './assets/beings.js';
+import {Person,outfit,frame0,frame1} from './people.js';
 const dec=(s,T)=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new T(u.buffer)};
 const geo=o=>{const g=new THREE.InstancedBufferGeometry(),p=dec(o.p,Int16Array),f=new Float32Array(p.length);for(let i=0;i<p.length;i++)f[i]=p[i]/8000;g.setAttribute('position',new THREE.BufferAttribute(f,3));g.setAttribute('normal',new THREE.BufferAttribute(dec(o.n,Int8Array),3,true));g.setAttribute('w',new THREE.BufferAttribute(dec(o.w,Uint8Array),4,true));g.setAttribute('e',new THREE.BufferAttribute(dec(o.e,Uint8Array),4,true));if(o.u){g.setAttribute('u',new THREE.BufferAttribute(dec(o.u,Uint16Array),4,true));g.setAttribute('m1',new THREE.BufferAttribute(dec(o.a,Int8Array),3,true));g.setAttribute('m2',new THREE.BufferAttribute(dec(o.c,Int8Array),3,true))}g.setIndex(new THREE.BufferAttribute(dec(o.i,Uint16Array),1));return g};
 /* الوضع كله في 5 أرقام رباعية لكل واحد */
@@ -70,26 +71,9 @@ class Kind{constructor(scene,name,n,rig,frag,o={}){const[m,d]=material(rig,name,
   put(b,d){const l=this.L[d<this.near?0:1];if(l.n>=this.cap)return;const i=l.n++*4,A=l.A;A.iP.array.set([b.x,b.y,b.z,b.yaw],i);A.iQ.array.set([b.s,b.face||0,b.p[16]||0,b.p[17]||0],i);A.p0.array.set(b.p.subarray(0,4),i);A.p1.array.set(b.p.subarray(4,8),i);A.p2.array.set(b.p.subarray(8,12),i);A.p3.array.set(b.p.subarray(12,16),i);A.c0.array.set(b.c0,i);A.c1.array.set(b.c1,i)}
   end(){for(const l of this.L){l.q.visible=l.n>0;l.g.instanceCount=l.n;if(l.n)for(const k in l.A){const a=l.A[k];a.clearUpdateRanges();a.addUpdateRange(0,l.n*4);a.needsUpdate=true}}}}
 const S_=Math.sin,C_=Math.cos,PI=Math.PI,wrap=a=>Math.atan2(S_(a),C_(a));
-/* أوضاع الجسم */
-const POSE={
-  idle(o,t,b){const k=S_(t*.7+b.ph),br=S_(t*1.6+b.ph);o[0]=0;o[1]=.02+br*.008;o[4]=.04+k*.03;o[5]=.06;o[7]=.18+k*.05;o[8]=.02-k*.03;o[9]=.06;o[11]=.22;o[12]=.02;o[13]=.04;o[14]=-.02;o[15]=.03;o[16]=k*.05;o[17]=.03},
-  talk(o,t,b){POSE.idle(o,t,b);const g=S_(t*2.3+b.ph*3)*S_(t*.6+b.ph);o[4]=.35+g*.35;o[7]=1.25+g*.4;o[5]=.12;o[6]=-.25;if(b.ph%2>1){o[8]=.3-g*.3;o[11]=1.1}o[3]=.05*S_(t*1.3+b.ph)},
-  walk(o,t,b){const f=b.wp,s=S_(f),c=C_(f);o[0]=-.012+.018*Math.abs(c);o[1]=.05;o[4]=-s*.38;o[5]=.05;o[7]=.25+.15*Math.max(0,-s);o[8]=s*.38;o[9]=.05;o[11]=.25+.15*Math.max(0,s);o[12]=s*.46;o[13]=.08+.62*Math.max(0,c)*.9;o[14]=-s*.46;o[15]=.08+.62*Math.max(0,-c)*.9;o[16]=-s*.09;o[17]=.01},
-  run(o,t,b){const f=b.wp,s=S_(f),c=C_(f);o[0]=-.03+.05*Math.abs(c);o[1]=.22;o[4]=-s*.95;o[5]=.10;o[7]=1.45;o[8]=s*.95;o[9]=.10;o[11]=1.45;o[12]=.12+s*.85;o[13]=.25+1.25*Math.max(0,c);o[14]=.12-s*.85;o[15]=.25+1.25*Math.max(0,-c);o[16]=-s*.18;o[17]=0},
-  cheer(o,t,b){const j=Math.max(0,S_(t*7+b.ph*5)),k=S_(t*9+b.ph*3),u=b.ph%3;POSE.idle(o,t,b);o[0]=j*j*.10*(u<2?1:.2);if(u<1){o[4]=2.75+k*.18;o[8]=2.75-k*.18;o[5]=.25;o[9]=.25;o[7]=.35;o[11]=.35}else if(u<2){o[4]=2.5;o[5]=.2+k*.25;o[7]=.5+k*.2;o[8]=.5;o[11]=1.4}else{const h=.5+.5*S_(t*13+b.ph);o[4]=1.15;o[8]=1.15;o[6]=-.40-h*.22;o[10]=-.40-h*.22;o[7]=.85;o[11]=.85}o[13]=.05+(1-j)*.10;o[15]=o[13]},
-  wave(o,t,b){POSE.idle(o,t,b);o[8]=2.65;o[9]=.30+S_(t*6+b.ph)*.10;o[11]=.55+S_(t*6+b.ph)*.40},
-  sit(o,t,b){const k=S_(t*.5+b.ph);o[0]=-.80;o[1]=.10+k*.02;o[4]=.55;o[5]=.10;o[7]=.75+k*.06;o[8]=.55;o[9]=.10;o[11]=.75;o[12]=1.52;o[13]=1.95;o[14]=1.52;o[15]=1.95;o[16]=0;o[17]=.62;if(b.tea){const d=smooth(.55,.75,S_(t*.45+b.ph*2));o[8]=.6+d*.75;o[11]=.95+d*1.15;o[10]=-.1-d*.25}},
-  squat(o,t,b){const w=S_(t*2.1+b.ph);o[0]=-.60;o[1]=.55;o[4]=1.0+w*.12;o[5]=.05;o[6]=-.15;o[7]=.55+w*.18;o[8]=1.05-w*.10;o[9]=.05;o[10]=-.15;o[11]=.6-w*.15;o[12]=1.80;o[13]=2.30;o[14]=1.62;o[15]=2.25;o[16]=w*.05;o[17]=.22;o[3]=.18},
-  chair(o,t,b){POSE.sit(o,t,b);o[0]=-.44;o[12]=1.50;o[13]=1.50;o[14]=1.50;o[15]=1.42;o[17]=.10;if(!b.tea&&b.ph%2>1){const g=S_(t*2.1+b.ph*3)*S_(t*.7+b.ph);o[4]=.6+g*.3;o[7]=1.2+g*.35}},
-  ride(o,t,b){POSE.sit(o,t,b);o[0]=-.40;o[1]=.06;o[12]=1.05;o[13]=1.05;o[14]=1.05;o[15]=1.05;o[17]=.52;o[4]=.65;o[8]=.65;o[7]=.8;o[11]=.8},
-  jump(o,t,b){POSE.idle(o,t,b);o[1]=.12;o[4]=.9;o[8]=.7;o[5]=.45;o[9]=.45;o[7]=.8;o[11]=.8;o[12]=.75;o[13]=1.15;o[14]=.1;o[15]=.75},
-  eat(o,t,b){POSE.idle(o,t,b);const d=.5+.5*S_(t*3.2);o[4]=.75;o[7]=1.45;o[6]=-.3;o[8]=.75+d*.45;o[11]=1.35+d*.75;o[10]=-.25;o[3]=.22-d*.12},
-  pet(o,t,b){POSE.squat(o,t,b);o[8]=.95+S_(t*4)*.16;o[11]=.25;o[3]=.3},
-  dance(o,t,b){const s=S_(t*5.2),c=C_(t*5.2),h=S_(t*10.4);POSE.idle(o,t,b);o[0]=-.04+.04*Math.abs(c);o[4]=1.7+s*.5;o[8]=1.7-s*.5;o[5]=.55;o[9]=.55;o[7]=1.1+c*.4;o[11]=1.1-c*.4;o[12]=.25+s*.3;o[13]=.5+s*.4;o[14]=.25-s*.3;o[15]=.5-s*.4;o[16]=s*.35;o[2]=-s*.3;o[3]=h*.06},
-  lead(o,t,b){POSE.walk(o,t,b);o[8]=-.35;o[9]=.25;o[11]=.35;o[4]=.55;o[7]=1.5}};
 const near_=(b,cars)=>{let r=null,m=1e9;for(const c of cars){const d=Math.hypot(c.p.x-b.x,c.p.z-b.z);if(d<m){m=d;r=c}}return[r,m]};
 export class Beings{
-  constructor(scene,life){this.life=life;const tl=new THREE.TextureLoader(),tx=f=>{const h={value:new THREE.DataTexture(new Uint8Array([204,40,0,255]),1,1)};h.value.needsUpdate=true;tl.load('./assets/'+f+'.webp',t=>{t.anisotropy=Q.aniso;h.value=t});return h},tm=tx('skin_man'),tw=tx('skin_woman');const hu=(n,m)=>new Kind(scene,n,m,HUM,HF,{tex:n==='woman'?tw:tm,hair:n==='mod'});this.K={man:hu('man',LO?34:50),woman:hu('woman',LO?28:44),mod:hu('mod',LO?46:76)};
+  constructor(scene,life){this.life=life;const tl=new THREE.TextureLoader(),tx=f=>{const h={value:new THREE.DataTexture(new Uint8Array([204,40,0,255]),1,1)};h.value.needsUpdate=true;tl.load('./assets/'+f+'.webp',t=>{t.anisotropy=Q.aniso;h.value=t});return h},tm=tx('skin_man'),tw=tx('skin_woman');const P=(n,m,t)=>new Person(scene,n,m,t);this.K={m1:P('m1',LO?40:64,tm),m2:P('m2',LO?40:64,tm),g1:P('g1',LO?28:40,tm),g2:P('g2',LO?34:50,tm),w1:P('w1',LO?28:40,tw),w2:P('w2',LO?28:40,tw)};
     this.K.camel=new Kind(scene,'camel',26,QUA({hy:'1.35',fz:'.56',by:'1.40',bz:'-.66',fk:'.70',fkz:'.57',bk:'.78',bkz:'-.60',s:'.10',tz:'-.80',hdy:'2.02',hdz:'1.56',ny:'1.40',nz:'.72'}),CAMC,{max:LO?260:420,near:LO?22:45});
     this.K.gaz=new Kind(scene,'gaz',14,QUA({hy:'.60',fz:'.20',by:'.62',bz:'-.24',fk:'.34',fkz:'.205',bk:'.37',bkz:'-.215',s:'.04',tz:'-.32',hdy:'.965',hdz:'.445',ny:'.66',nz:'.24'}),GAZC,{max:LO?190:300});
     this.K.fox=new Kind(scene,'fox',5,QUA({hy:'.15',fz:'.085',by:'.155',bz:'-.09',fk:'.085',fkz:'.09',bk:'.09',bkz:'-.075',s:'.012',tz:'-.13',hdy:'.215',hdz:'.145',ny:'.18',nz:'.11'}),FOXC,{max:90});
@@ -98,7 +82,7 @@ export class Beings{
   free(x,z,r=.5){return!rockCols.some(q=>{const m=q.r+r;return Math.abs(q.x-x)<m&&Math.abs(q.z-z)<m&&Math.hypot(q.x-x,q.z-z)<m})}
   add(k,x,z,yaw,job,o={}){if(!this.free(x,z)&&!o.force)return null;const RO=[[.80,.79,.74],[.33,.40,.46],[.62,.56,.46],[.18,.25,.33],[.55,.60,.62],[.36,.28,.22],[.72,.66,.54],[.25,.32,.27]],WO=[[.045,.045,.05],[.30,.06,.09],[.10,.22,.27],[.42,.20,.07],[.18,.09,.22],[.50,.36,.14]],MO=[[.55,.13,.09],[.10,.26,.36],[.70,.55,.18],[.32,.36,.28],[.68,.68,.66],[.14,.15,.18]],HD=[[.86,.85,.81],[.84,.83,.79],[.75,.67,.50],[.55,.10,.08]];
     const pk=A=>A[(R()*A.length)|0],k0=k==='woman'?pk(WO):k==='mod'?pk(MO):pk(RO),h=k==='woman'?(R()<.4?k0:pk([[.06,.06,.07],[.70,.62,.52],[.36,.12,.16],[.16,.26,.30]])):k==='mod'?pk(MO):pk(HD),v=()=>rnd(.88,1.1);
-    const b={k,x,z,y:hAt(x,z),hx:x,hz:z,yaw,hy:yaw,job,ph:rnd(0,20),wp:rnd(0,6),s:o.s||rnd(.93,1.05)*(k==='woman'?.94:1),p:new Float32Array(18),q:new Float32Array(18),c0:[k0[0]*v(),k0[1]*v(),k0[2]*v(),k==='man'&&R()<.3?1:0],c1:[...h,R()],v:0,st:'',hum:k==='man'||k==='woman'||k==='mod',...o};if(b.hum){const old=k==='mod'?(R()<.15?.6:0):R()<.35?rnd(.6,1):rnd(0,.25),kid=b.s<.8,f=x=>Math.round(clamp(x)*15);b.face=f(kid?0:old)+16*f(rnd(0,1)*(1-old))+256*f(kid||k==='woman'?0:R()<.2?.06:k==='mod'?rnd(.08,.30):old>.5?rnd(.45,1):rnd(.15,.5))+4096*f(old>.5?rnd(.5,1):0)}const _={};this.all.push(b);return b}
+    const b={k,x,z,y:hAt(x,z),hx:x,hz:z,yaw,hy:yaw,job,ph:rnd(0,20),wp:rnd(0,6),s:o.s||rnd(.93,1.05)*(k==='woman'?.94:1),p:new Float32Array(18),q:new Float32Array(18),c0:[k0[0]*v(),k0[1]*v(),k0[2]*v(),k==='man'&&R()<.3?1:0],c1:[...h,R()],v:0,st:'',hum:k==='man'||k==='woman'||k==='mod',...o};if(b.hum)outfit(b,R,o.c0?o:null);const _={};this.all.push(b);return b}
   people(){const pick=()=>R()<.55?'man':R()<.55?'mod':'woman';
     /* حوالين النار في المعسكر */
     this.fires=[];for(const[x,z]of[[226,284],[272,300]]){let fx=x,fz=z;for(let n=0;n<40&&(dAt(fx,fz)<13||!this.free(fx,fz,3));n++){fx=x+rnd(-16,16);fz=z+rnd(-16,16)}this.fires.push([fx,hAt(fx,fz),fz]);const n=LO?5:7;for(let i=0;i<n;i++){const a=i/n*6.28+rnd(-.15,.15),r=rnd(1.75,2.1);this.add(i%3===2?'mod':'man',fx+C_(a)*r,fz+S_(a)*r,Math.atan2(-C_(a),-S_(a)),i===0?'squat':'sit',{tea:i%2,fire:1})}
@@ -130,22 +114,22 @@ export class Beings{
   go(b,tx,tz,sp,dt){const d=Math.hypot(tx-b.x,tz-b.z);if(d<.25){b.v=lerp(b.v,0,damp(6,dt));return true}const a=Math.atan2(tx-b.x,tz-b.z);let av=0;for(const q of this.near(b)){const dx=q.x-b.x,dz=q.z-b.z,l=Math.hypot(dx,dz),r=q.r+.7;if(l<r+1.6&&dx*S_(a)+dz*C_(a)>0)av+=(dx*C_(a)-dz*S_(a)>0?-1:1)*(1-(l-r)/1.6)}b.yaw+=wrap(a+clamp(av,-1.4,1.4)-b.yaw)*damp(sp>3?9:4,dt);b.v=lerp(b.v,sp,damp(5,dt));return false}
   near(b){if(!b.nb||Math.hypot(b.nb.x-b.x,b.nb.z-b.z)>5)b.nb={x:b.x,z:b.z,L:rockCols.filter(q=>Math.abs(q.x-b.x)<q.r+9&&Math.abs(q.z-b.z)<q.r+9)};return b.nb.L}
   move(b,dt){if(b.v>.02){let x=b.x+S_(b.yaw)*b.v*dt,z=b.z+C_(b.yaw)*b.v*dt;if(b.hum)for(const q of this.near(b)){const dx=x-q.x,dz=z-q.z,l=Math.hypot(dx,dz)||1,r=q.r+.35;if(l<r){x=q.x+dx/l*r;z=q.z+dz/l*r}}b.x=x;b.z=z;b.y=hAt(x,z)}}
-  update(dt,cam,cars,tracks,state){this.t+=dt;const t=this.t,st=this.life.st,race=state==='race'||state==='count'||state==='end',K=this.K;for(const k in K)K[k].begin();let fan=0;const night=U.uNight.value;const fx=cam.f;
+  update(dt,cam,cars,tracks,state){this.t+=dt;const t=this.t,st=this.life.st,race=state==='race'||state==='count'||state==='end',K=this.K;for(const k in K)K[k].begin();frame0();let fan=0;const night=U.uNight.value;const fx=cam.f;
     for(const b of this.all){if(b.job==='string'||b.job==='guide'){const c=b.ref;b.x=c.x+C_(c.a+(b.job==='guide'?3.0/c.r:0))*c.r;b.z=c.z+S_(c.a+(b.job==='guide'?3.0/c.r:0))*c.r;b.yaw=-c.a-(b.job==='guide'?3.0/c.r:0);b.v=1.15}
-      const dx=b.x-cam.x,dz=b.z-cam.z,d=Math.hypot(dx,dz),k=K[b.k];if(d>k.max&&b.job!=='bird'||this.off){b.far=1;continue}
+      const dx=b.x-cam.x,dz=b.z-cam.z,d=Math.hypot(dx,dz),k=K[b.kk||b.k];if(d>k.max&&b.job!=='bird'||this.off){b.far=1;continue}
       if(b.far){b.far=0;if(!b.fly&&b.job!=='string'&&b.job!=='guide'&&b.scare===undefined){}}
       if(b.k==='fox'&&!night){continue}
       const o=b.q;let fast=6;o.fill(0);
       if(b.hum)this.think(b,o,dt,t,d,cars,st,race,tracks);else if(b.k==='camel')this.camel(b,o,dt,t,cars);else if(b.k==='gaz')this.gazelle(b,o,dt,t,cars,st);else if(b.k==='fox')this.fox(b,o,dt,t,cars);else{this.bird(b,o,dt,t,cars,st);fast=9}
       if(b.job==='string'||b.job==='guide')b.y=hAt(b.x,b.z);
       if(b.st==='cheer'||b.st==='wave'&&b.job==='fan')fan+=smooth(70,12,d);
-      const e=damp(fast,dt);for(let i=0;i<18;i++)b.p[i]+=(o[i]-b.p[i])*(b.st==='walk'||b.st==='run'||b.k!=='man'&&!b.hum?Math.min(1,e*2.2):e);
-      if(d<k.max&&(d<9||dx*fx[0]+dz*fx[1]>-6))k.put(b,d)}
-    for(const k in K)K[k].end();this.crowd=lerp(this.crowd,Math.min(1,fan/7),damp(2,dt));
+      if(!b.hum){const e=damp(fast,dt);for(let i=0;i<18;i++)b.p[i]+=(o[i]-b.p[i])*(b.st==='walk'||b.st==='run'||b.k!=='man'&&!b.hum?Math.min(1,e*2.2):e)}
+      if(d<k.max&&(d<9||dx*fx[0]+dz*fx[1]>-6))k.put(b,d,dt)}
+    for(const k in K)K[k].end();frame1();this.crowd=lerp(this.crowd,Math.min(1,fan/7),damp(2,dt));
     if(this.wm){let n=0;this.fl.forEach(b=>{if(b.fly>.03&&Math.hypot(b.x-cam.x,b.z-cam.z)<420){this.wa.array.set([b.x,b.y+b.p[0]*b.s,b.z,b.yaw],n*4);this.wb.array.set([b.wf||0,Math.min(1,b.fly*3),b.s,b.wg||0],n*4);n++}});this.wm.geometry.instanceCount=n;this.wm.visible=n>0;this.wa.needsUpdate=this.wb.needsUpdate=true}}
   /* الناس */
-  think(b,o,dt,t,d,cars,st,race,tracks){if(b.job==='me'){POSE[b.mode](o,t,b);b.st=b.mode;if(b.say>0)b.say-=dt;return}const[c,m]=near_(b,cars),pd=c&&c.ped;let mode=b.job==='fan'?'idle':b.job==='roam'||b.job==='guide'?'walk':b.job,look=null;b.fear=Math.max(0,(b.fear||0)-dt);
-    if(b.job==='guide'){b.wp+=dt*4.6;POSE.lead(o,t,b);b.st='walk';return this.look(b,o,c,m,40)}
+  think(b,o,dt,t,d,cars,st,race,tracks){if(b.job==='me'){b.st=b.mode;if(b.say>0)b.say-=dt;return}const[c,m]=near_(b,cars),pd=c&&c.ped;let mode=b.job==='fan'?'idle':b.job==='roam'||b.job==='guide'?'walk':b.job,look=null;b.fear=Math.max(0,(b.fear||0)-dt);
+    if(b.job==='guide'){b.wp+=dt*4.6;b.v=1.15;b.st='walk';return this.look(b,o,c,m,40)}
     /* العربية جاية ناحيته: يبعد بالعرض قبل ما توصل */
     if(c&&m<60&&race&&!pd){const vx=c.v.x,vz=c.v.z,v2=vx*vx+vz*vz,rx=b.x-c.p.x,rz=b.z-c.p.z,tc=v2>4?(rx*vx+rz*vz)/v2:0,mx=rx-vx*tc,mz=rz-vz*tc,ms=Math.hypot(mx,mz);if(tc>0&&tc<1.9&&ms<4.6||m<4.2&&v2>.6){const v=Math.sqrt(v2)||1;let nx=mx,nz=mz,l=ms;if(l<.4||m<4.2&&v<3){nx=rx;nz=rz;l=m||1}b.fear=1.1;b.ex=nx/l;b.ez=nz/l}
       if(m<2.5){const l=m||.1,s=(2.5-m);b.x+=rx/l*s;b.z+=rz/l*s;b.y=hAt(b.x,b.z);if(v2>.6){b.fear=1.4;b.ex=rx/l;b.ez=rz/l}}}
@@ -159,7 +143,7 @@ export class Beings{
     if(mode==='idle'&&b.job==='fan'){if(c&&m<70&&race)mode='cheer',look=1;else if(b.ph%4<1.4)mode='talk'}
     if((mode==='idle'||mode==='talk')&&b.job!=='fan'&&!(b.tk>0)&&c&&m<(pd?5:16)&&b.ph%3<1.5){mode='wave';look=1}
     if(look&&c){const a=Math.atan2(c.p.x-b.x,c.p.z-b.z);b.yaw+=wrap(a-b.yaw)*damp(3,dt)}
-    this.move(b,dt);b.wp+=dt*(b.v>3?b.v*1.55:b.v*3.9)/b.s;POSE[mode](o,t,b);b.st=mode;b.crowd=1;this.look(b,o,c,m,mode==='sit'?26:60);
+    this.move(b,dt);b.wp+=dt*(b.v>3?b.v*1.55:b.v*3.9)/b.s;b.st=mode;b.crowd=1;this.look(b,o,c,m,mode==='sit'?26:60);
     if(tracks&&d<20&&b.v>.4&&b.x0!==undefined&&Math.hypot(b.x-b.x0,b.z-b.z0)>.36){this.foot(b,tracks,.11,.16)}else if(b.x0===undefined){b.x0=b.x;b.z0=b.z}}
   foot(b,T,w,amp){b.x0=b.x;b.z0=b.z;b.sd=-(b.sd||1);const c=C_(b.yaw),s=S_(b.yaw);T.step&&T.step(b.x+c*w*b.sd,b.z-s*w*b.sd,s,c,amp)}
   look(b,o,c,m,r){if(c&&m<r&&b.fear<=0){const a=clamp(wrap(Math.atan2(c.p.x-b.x,c.p.z-b.z)-b.yaw),-1.15,1.15);o[2]=a-o[16]}else o[2]=S_(this.t*.4+b.ph)*.35;o[3]+=.04*S_(this.t*.9+b.ph)}

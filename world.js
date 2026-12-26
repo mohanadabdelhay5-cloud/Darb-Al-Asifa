@@ -160,7 +160,7 @@ float dist=distance(vW,cameraPosition),rd=vX.x*16.;vec3 n=normalize(vWN);
     diffuseColor.rgb=mix(vec3(.70,.33,.09),sand,uNoise);
     if(uNoise<.5)n=normalize(vWN);
     normal=normalize((viewMatrix*vec4(n,0.)).xyz);
-    roughnessFactor=mix(.97,.22,wet*uNoise);
+    roughnessFactor=mix(mix(.97,.62,uWet),.22,wet*uNoise);diffuseColor.rgb*=1.-uWet*vec3(.34,.38,.42);
     // حبيبات بتلمع
     float gl=smoothstep(.80,.93,texture2D(tN,P*2.1).b*.7+texture2D(tN,P*.83+.5).b*.4)*exp(-dist*.11)*uNoise;`,
     l:`reflectedLight.indirectDiffuse*=ao*mix(1.,.55+.45*vX.y,uBake*.5);reflectedLight.directDiffuse*=mix(1.,ao,.35);reflectedLight.directSpecular*=.5;

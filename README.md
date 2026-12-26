@@ -15,4 +15,5 @@
 ## القاهرة والناس
 
 - مخطط شوارع وسط البلد متتبع من خريطة OpenStreetMap، © مساهمو OpenStreetMap، رخصة ODbL: https://www.openstreetmap.org/copyright
-- رؤوس وإيدين الشخصيات مبنية من MakeHuman (CC0).
+- أجسام الشخصيات مبنية من MakeHuman (CC0)، والهدوم متفصلة ومتحاكية في Blender.
+- حركة الناس: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
